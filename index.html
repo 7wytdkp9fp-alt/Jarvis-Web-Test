@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07121d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/jarvis-icon.svg" type="image/svg+xml">
+<title>J.A.R.V.I.S. — Personal Assistant</title>
+<style>
+:root{color-scheme:dark;--bg:#07121d;--panel:#101f2c;--line:#294253;--blue:#65d9ff;--gold:#f0c66a;--muted:#aab8c7}
+*{box-sizing:border-box}html{min-height:100%;-webkit-text-size-adjust:100%}body{margin:0;min-height:100vh;min-height:100svh;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom);background:radial-gradient(ellipse at 50% 10%,#123149 0,#07121d 58%);color:#f4f8fc;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header,main,footer{max-width:1100px;margin:auto}header{display:flex;justify-content:space-between;align-items:center;padding:18px 0;gap:12px}h1{font-size:22px;letter-spacing:.18em;color:var(--blue);margin:0}.status{font-size:12px;color:var(--blue);letter-spacing:.08em}
+main{display:grid;gap:14px}.panel{background:#101f2cdd;border:1px solid var(--line);border-radius:16px;padding:16px}.hero{text-align:center;padding:14px 0 22px}.orb{width:130px;height:130px;margin:0 auto 18px;border:1px solid #66d9ff88;border-radius:50%;background:radial-gradient(circle at 35% 30%,#b5f2ff,#238db6 28%,#09283e 70%);box-shadow:0 0 28px #168bdc88,inset 0 0 24px #b9f4ff66;animation:pulse 4s infinite}.orb.listening{box-shadow:0 0 55px #65d9ff,inset 0 0 30px #d9faff}.orb.speaking{animation:pulse 1s infinite}@keyframes pulse{50%{transform:scale(1.035);filter:brightness(1.18)}}h2{font-size:19px;margin:8px 0}.muted{color:var(--muted);line-height:1.5}.small{font-size:12px;color:var(--muted);line-height:1.5}.controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}button,input{font:inherit}button{border:1px solid #36708b;border-radius:12px;background:#12344a;color:#fff;padding:13px 12px;font-weight:650;min-height:46px;cursor:pointer}button.primary{background:#168bdc;border-color:#65d9ff}button.gold{border-color:#8a7139;color:#ffe5a5;background:#332b1b}button:disabled{opacity:.45}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row button{flex:1}.row input{flex:1;min-width:0}input{width:100%;background:#071722;color:white;border:1px solid #365165;border-radius:10px;padding:13px}.check{display:flex;gap:9px;align-items:center;margin:12px 0}.check input{width:auto;min-width:18px;min-height:18px;accent-color:#65d9ff}.notice{border-left:3px solid var(--gold);padding:10px 12px;background:#2b261b;color:#f5e5bd;border-radius:5px;font-size:13px;line-height:1.5}.chat{max-height:260px;overflow:auto;display:flex;flex-direction:column;gap:9px}.bubble{padding:11px 13px;border-radius:12px;background:#172b3b;line-height:1.45;white-space:pre-wrap}.bubble.user{background:#123e59;align-self:flex-end;max-width:90%}.bubble.jarvis{align-self:flex-start;max-width:95%}form .row{margin-top:8px}footer{text-align:center;font-size:12px;color:#8498a8;padding:24px 0}
+@media(min-width:760px){body{padding-left:28px;padding-right:28px}main{grid-template-columns:1.1fr .9fr;align-items:start}.hero{grid-column:1/-1}.wide{grid-column:1/-1}.controls{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:380px){body{padding-left:12px;padding-right:12px}.panel{padding:13px}.orb{width:112px;height:112px}h1{font-size:19px}.controls{grid-template-columns:1fr}}
+@media(orientation:landscape) and (max-height:500px){.hero{padding:2px 0}.orb{width:76px;height:76px;margin-bottom:7px}main{gap:8px}.panel{padding:12px}}
+button:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+</style>
+</head>
+<body>
+<header><h1>J.A.R.V.I.S.</h1><span class="status" id="status">● STANDBY</span></header>
+<main>
+<section class="hero wide"><div class="orb" id="orb" aria-label="JARVIS status orb"></div><h2 id="greeting">Hello, boss. JARVIS is ready.</h2><p class="muted">Your personal assistant interface.</p></section>
+<section class="panel"><h2>Voice test</h2><p class="muted">This public web test uses your browser’s built-in American English speech voice. Your original recording remains private in the main repository.</p></section>
+<section class="panel wide">
+<h2>Activation notes</h2>
+<ul class="muted">
+<li>Double-clap and wake-phrase detection require microphone permission and an active foreground page.</li>
+<li>Wake phrases: “Hey Jarvis” or “Jarvis.” Say the command after JARVIS responds that it is listening.</li>
+<li>Speech recognition support varies by browser. Text chat remains available as a fallback.</li>
+<li>Opening the page displays your greeting. Audible autoplay depends on browser permission and prior interaction.</li>
+</ul>
+</section>
+</main>
+<footer>JARVIS prototype · Responsive web app · Cross-device browser support varies</footer>
+<script>
+const $=id=>document.getElementById(id);
+let recognition=null,stream=null,audioContext=null,analyser=null,raf=0,clapOn=false,wakeOn=false,awaitingCommand=false,lastClap=0,peakAt=0,speaking=false,recognitionSupported=false,manuallyStopped=false;
+function setStatus(s){$('status').textContent='● '+s.toUpperCase()}
+function bubble(t,who='jarvis'){const e=document.createElement('div');e.className='bubble '+who;e.textContent=(who==='user'?'You: ':'JARVIS: ')+t;$('chat').appendChild(e);$('chat').scrollTop=$('chat').scrollHeight}
+function speak(t){if(!$('spokenReplies').checked||!window.speechSynthesis)return;try{speechSynthesis.cancel();speaking=true;$('orb').classList.add('speaking');const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=.96;u.pitch=.92;u.onend=()=>{speaking=false;$('orb').classList.remove('speaking')};u.onerror=()=>{speaking=false;$('orb').classList.remove('speaking')};speechSynthesis.speak(u)}catch(e){speaking=false}}
+function greetingText(){return 'Hello, '+($('displayName').value.trim()||'boss')+'. JARVIS is online and ready.'}
+function greet(announce=true){const t=greetingText();$('greeting').textContent=t;if(announce){bubble(t);speak(t)}}
+function setAwaiting(){awaitingCommand=true;bubble('I’m listening. What can I do for you?');speak('I’m listening.');$('activationStatus').textContent='Activation detected. Say your command now.'}
+function reply(t){const q=t.toLowerCase();let a;if(/^(hey\s+)?jarvis[.! ]*$/.test(q)){setAwaiting();return}if(q.includes('time'))a='The time on this device is '+new Date().toLocaleTimeString()+'.';else if(q.includes('date')||q.includes('today'))a='Today is '+new Date().toLocaleDateString()+'.';else if(q.includes('help'))a='I can respond to basic local commands. A secure AI connection is still needed for open-ended assistance.';else if(q.includes('briefing'))a='A full briefing needs authorized Calendar, Reminders, and Mail connections.';else if(q.includes('email'))a='I can open a new email draft. Reading your inbox needs an authorized integration.';else if(q.includes('message'))a='I can open a new message draft. Reading existing messages needs an authorized integration.';else if(q.includes('call'))a='Use the phone shortcut to open your device calling app.';else a='I received: “'+t+'”. The live AI brain is not connected yet.';bubble(a);speak(a)}
+function submit(t){t=t.trim();if(!t)return;bubble(t,'user');$('prompt').value='';awaitingCommand=false;reply(t)}
+function startRecognition(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){$('activationStatus').textContent='Speech recognition is unavailable in this browser. Double-clap and text chat may still work.';return}try{recognition=new SR();recognition.lang='en-US';recognition.continuous=true;recognition.interimResults=false;recognition.onresult=e=>{if(speaking)return;const r=e.results[e.results.length-1];if(!r.isFinal)return;const t=r[0].transcript.trim();const low=t.toLowerCase();const match=low.match(/\b(?:hey\s+)?jarvis\b/);if(match&&$('wakeEnabled').checked&&wakeOn){const rest=t.slice(match.index+match[0].length).trim().replace(/^[,.:;\s]+/,'');if(rest){bubble('Wake phrase detected.','jarvis');submit(rest)}else setAwaiting();return}if(awaitingCommand)submit(t)};recognition.onerror=e=>{$('activationStatus').textContent='Speech recognition: '+e.error+'. Double-clap or text input may still work.'};recognition.onend=()=>{if(!manuallyStopped&&wakeOn&&recognition){try{recognition.start()}catch(e){}}};recognition.start();recognitionSupported=true}catch(e){$('activationStatus').textContent='Could not start speech recognition: '+e.message}}
+function stopRecognition(){if(recognition){try{recognition.onend=null;recognition.stop()}catch(e){}recognition=null}recognitionSupported=false}
+async function startClap(){if(!stream||!$('clapEnabled').checked)return;try{audioContext=new (window.AudioContext||window.webkitAudioContext)();if(audioContext.state==='suspended')await audioContext.resume();const src=audioContext.createMediaStreamSource(stream);analyser=audioContext.createAnalyser();analyser.fftSize=512;src.connect(analyser);const data=new Uint8Array(analyser.fftSize);clapOn=true;$('clapBtn').textContent='Double-clap: On';function tick(){if(!clapOn||!analyser)return;analyser.getByteTimeDomainData(data);let sum=0;for(let i=0;i<data.length;i++){const v=(data[i]-128)/128;sum+=v*v}const rms=Math.sqrt(sum/data.length),now=Date.now();if(rms>.24&&now-peakAt>140){peakAt=now;if(now-lastClap<850){lastClap=0;setAwaiting()}else lastClap=now}raf=requestAnimationFrame(tick)}tick()}catch(e){$('activationStatus').textContent='Could not start clap detection: '+e.message}}
+function stopClap(){clapOn=false;cancelAnimationFrame(raf);if(audioContext){audioContext.close().catch(()=>{});audioContext=null}analyser=null;$('clapBtn').textContent='Double-clap: Off'}
+async function enableActivation(){manuallyStopped=false;try{if(!navigator.mediaDevices?.getUserMedia)throw new Error('Microphone access requires a supported secure HTTPS page.');stream=await navigator.mediaDevices.getUserMedia({audio:true});setStatus('ACTIVE');$('orb').classList.add('listening');$('activationStatus').textContent='Microphone permission granted. Listening while this page stays active.';wakeOn=$('wakeEnabled').checked;if(wakeOn)startRecognition();if($('clapEnabled').checked)await startClap();if($('autoGreeting').checked)greet(true)}catch(e){$('activationStatus').textContent='Microphone permission unavailable: '+e.message+' You can still use text chat.';setStatus('STANDBY')}}
+function stopAll(){manuallyStopped=true;stopRecognition();stopClap();if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}if(window.speechSynthesis)speechSynthesis.cancel();speaking=false;awaitingCommand=false;$('orb').classList.remove('listening','speaking');setStatus('STANDBY');$('activationStatus').textContent='All listening stopped. Tap Enable to start again.'}
+$('enableBtn').onclick=enableActivation;$('stopBtn').onclick=stopAll;
+$('clapBtn').onclick=async()=>{if(clapOn){stopClap();return}if(!stream){await enableActivation();return}await startClap()};
+$('wakeBtn').onclick=()=>{if(wakeOn){wakeOn=false;stopRecognition();$('wakeBtn').textContent='Wake phrase: Off'}else{if(!stream){enableActivation();return}wakeOn=true;$('wakeBtn').textContent='Wake phrase: On';startRecognition()}};
+$('speakGreetingBtn').onclick=()=>greet(true);
+$('wakeEnabled').onchange=()=>{if(!$('wakeEnabled').checked){wakeOn=false;stopRecognition();$('wakeBtn').textContent='Wake phrase: Off'}else if(stream){wakeOn=true;$('wakeBtn').textContent='Wake phrase: On';startRecognition()}};
+$('clapEnabled').onchange=()=>{if(!$('clapEnabled').checked)stopClap();else if(stream)startClap()};
+$('chatForm').onsubmit=e=>{e.preventDefault();submit($('prompt').value)};
+$('displayName').oninput=()=>{$('greeting').textContent=greetingText()};
+document.addEventListener('visibilitychange',()=>{if(document.hidden){stopAll()}});
+window.addEventListener('pagehide',stopAll);
+if($('autoGreeting').checked){$('greeting').textContent=greetingText();bubble('Welcome back. Tap Enable microphone & activation to start voice activation.')}
+if('serviceWorker'in navigator&&location.protocol==='https:')window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script>
+</body></html>
